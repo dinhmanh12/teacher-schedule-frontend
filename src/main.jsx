@@ -2108,12 +2108,7 @@ function Fees({
 
         doc.setFont("NotoSans", "bold");
 
-        doc.text(
-  `TỔNG HỌC PHÍ: ${money(total)}`,
-  195,
-  y,
-  { align: "right" },
-);
+        doc.text(`TỔNG HỌC PHÍ: ${money(total)}`, 195, y, { align: "right" });
 
         y += 15;
 
@@ -2135,50 +2130,52 @@ function Fees({
 
         doc.text(`Chủ tài khoản: ${settings?.bankOwner || ""}`, 15, y);
 
-// QR nằm sát bên phải, ngang với thông tin chuyển khoản
-const qrCode = localStorage.getItem("teacher_qr_code");
-
-if (qrCode) {
-  const qrSize = 40;
-
-  // A4 dọc = 210mm
-  // Lề phải = 15mm
-  // QR rộng = 40mm
-  // Cạnh phải QR = 195mm
-  const qrX = 210 - 15 - qrSize;
-  const qrY = bankStartY;
-
-  doc.setFont("NotoSans", "bold");
-
-  doc.text(
-    "QR CHUYỂN KHOẢN",
-    qrX + qrSize / 2,
-    qrY,
-    { align: "center" },
-  );
-
-  doc.addImage(
-    qrCode,
-    qrX,
-    qrY + 5,
-    qrSize,
-    qrSize,
-  );
-}
         y += 10;
-        // Đưa y xuống dưới cả phần thông tin ngân hàng và QR
-        y = Math.max(y + 10, bankStartY + 52);
 
-        doc.setFont("NotoSans", "bold");
+doc.setFont("NotoSans", "normal");
 
-        // doc.text("LƯU Ý", 15, y);
-        y += 6;
+const notes = doc.splitTextToSize(
+  settings?.parentNote || "",
+  175
+);
 
-        doc.setFont("NotoSans", "normal");
+doc.text(notes, 15, y);
 
-        const notes = doc.splitTextToSize(settings?.parentNote || "", 175);
+        // QR nằm sát bên phải, ngang với thông tin chuyển khoản
+        const qrCode = localStorage.getItem("teacher_qr_code");
 
-        doc.text(notes, 15, y);
+        if (qrCode) {
+          const qrSize = 40;
+
+          // A4 dọc = 210mm
+          // Lề phải = 15mm
+          // QR rộng = 40mm
+          // Cạnh phải QR = 195mm
+          const qrX = 210 - 15 - qrSize;
+          const qrY = bankStartY;
+
+          doc.setFont("NotoSans", "bold");
+
+          doc.text("QR CHUYỂN KHOẢN", qrX + qrSize / 2, qrY, {
+            align: "center",
+          });
+
+          doc.addImage(qrCode, qrX, qrY + 5, qrSize, qrSize);
+        }
+        // y += 10;
+        // // Đưa y xuống dưới cả phần thông tin ngân hàng và QR
+        // y = Math.max(y + 10, bankStartY + 52);
+
+        // doc.setFont("NotoSans", "bold");
+
+        // // doc.text("LƯU Ý", 15, y);
+        // // y += 6;
+
+        // doc.setFont("NotoSans", "normal");
+
+        // const notes = doc.splitTextToSize(settings?.parentNote || "", 175);
+
+        // doc.text(notes, 15, y);
 
         const filename =
           `hoc-phi-${month}-` + `${s.name.replaceAll(" ", "-")}.pdf`;
@@ -2260,357 +2257,296 @@ if (qrCode) {
 
       const totalRemainingAll = totalEarnedAll - totalPaidAll;
 
+      autoTable(doc, {
+        startY: 34,
 
+        head: [
+          [
+            "STT",
+            "Học sinh",
+            "Lớp",
+            "Phí/buổi",
+            "Số buổi",
+            "Tổng học phí",
+            "Đã thu",
+            "Còn thiếu",
+            "Nhận xét",
+          ],
+        ],
 
-autoTable(doc, {
-  startY: 34,
+        body: summaryRows,
 
-  head: [
-    [
-      "STT",
-      "Học sinh",
-      "Lớp",
-      "Phí/buổi",
-      "Số buổi",
-      "Tổng học phí",
-      "Đã thu",
-      "Còn thiếu",
-      "Nhận xét",
-    ],
-  ],
+        foot: [
+          [
+            "",
+            "TỔNG CỘNG",
+            "",
+            "",
+            totalLessons,
+            money(totalEarnedAll),
+            money(totalPaidAll),
+            money(totalRemainingAll),
+            "",
+          ],
+        ],
 
-  body: summaryRows,
+        theme: "grid",
 
-  foot: [
-    [
-      "",
-      "TỔNG CỘNG",
-      "",
-      "",
-      totalLessons,
-      money(totalEarnedAll),
-      money(totalPaidAll),
-      money(totalRemainingAll),
-      "",
-    ],
-  ],
+        // Cho phép bảng tự động sang trang
+        pageBreak: "auto",
 
-  theme: "grid",
+        // Lặp lại header trên mỗi trang
+        showHead: "everyPage",
 
-  // Cho phép bảng tự động sang trang
-  pageBreak: "auto",
+        // Footer chỉ xuất hiện ở trang cuối
+        showFoot: "lastPage",
 
-  // Lặp lại header trên mỗi trang
-  showHead: "everyPage",
+        tableWidth: 277,
 
-  // Footer chỉ xuất hiện ở trang cuối
-  showFoot: "lastPage",
+        styles: {
+          font: "NotoSans",
+          fontSize: 8,
+          valign: "middle",
+          cellPadding: 2,
+          overflow: "linebreak",
+          lineColor: [180, 180, 180],
+          lineWidth: 0.2,
+        },
 
-  tableWidth: 277,
+        headStyles: {
+          font: "NotoSans",
+          fontStyle: "bold",
+          fontSize: 8,
+          halign: "center",
+          valign: "middle",
+        },
 
-  styles: {
-    font: "NotoSans",
-    fontSize: 8,
-    valign: "middle",
-    cellPadding: 2,
-    overflow: "linebreak",
-    lineColor: [180, 180, 180],
-    lineWidth: 0.2,
-  },
+        footStyles: {
+          font: "NotoSans",
+          fontStyle: "bold",
+          fontSize: 8,
+          valign: "middle",
+        },
 
-  headStyles: {
-    font: "NotoSans",
-    fontStyle: "bold",
-    fontSize: 8,
-    halign: "center",
-    valign: "middle",
-  },
+        columnStyles: {
+          0: {
+            cellWidth: 10,
+            halign: "center",
+          },
 
-  footStyles: {
-    font: "NotoSans",
-    fontStyle: "bold",
-    fontSize: 8,
-    valign: "middle",
-  },
+          1: {
+            cellWidth: 38,
+            halign: "left",
+          },
 
-  columnStyles: {
-    0: {
-      cellWidth: 10,
-      halign: "center",
-    },
+          2: {
+            cellWidth: 25,
+            halign: "center",
+          },
 
-    1: {
-      cellWidth: 38,
-      halign: "left",
-    },
+          3: {
+            cellWidth: 28,
+            halign: "right",
+          },
 
-    2: {
-      cellWidth: 25,
-      halign: "center",
-    },
+          4: {
+            cellWidth: 18,
+            halign: "center",
+          },
 
-    3: {
-      cellWidth: 28,
-      halign: "right",
-    },
+          5: {
+            cellWidth: 35,
+            halign: "right",
+          },
 
-    4: {
-      cellWidth: 18,
-      halign: "center",
-    },
+          6: {
+            cellWidth: 30,
+            halign: "right",
+          },
 
-    5: {
-      cellWidth: 35,
-      halign: "right",
-    },
+          7: {
+            cellWidth: 30,
+            halign: "right",
+          },
 
-    6: {
-      cellWidth: 30,
-      halign: "right",
-    },
+          8: {
+            cellWidth: 63,
+            halign: "left",
+          },
+        },
 
-    7: {
-      cellWidth: 30,
-      halign: "right",
-    },
+        margin: {
+          left: 10,
+          right: 10,
+          top: 34,
+          bottom: 15,
+        },
 
-    8: {
-      cellWidth: 63,
-      halign: "left",
-    },
-  },
+        didParseCell: function (data) {
+          if (data.section === "foot") {
+            if ([0, 2, 3].includes(data.column.index)) {
+              data.cell.styles.halign = "center";
+            }
 
-  margin: {
-    left: 10,
-    right: 10,
-    top: 34,
-    bottom: 15,
-  },
+            if ([5, 6, 7].includes(data.column.index)) {
+              data.cell.styles.halign = "right";
+            }
+          }
+        },
+      });
 
-  didParseCell: function (data) {
-    if (data.section === "foot") {
-      if ([0, 2, 3].includes(data.column.index)) {
-        data.cell.styles.halign = "center";
+      // =====================================================
+      // THÔNG TIN CHUYỂN KHOẢN + QR + GHI CHÚ
+      // TỰ ĐỘNG XỬ LÝ XUỐNG TRANG
+      // =====================================================
+
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      let y = (doc.lastAutoTable?.finalY || 20) + 10;
+
+      const qrCode = localStorage.getItem("teacher_qr_code");
+      const qrSize = 40;
+
+      // =====================================================
+      // KIỂM TRA CÒN ĐỦ CHỖ KHÔNG
+      // =====================================================
+
+      const requiredHeight = qrCode ? 65 : 35;
+
+      if (y + requiredHeight > pageHeight - 15) {
+        doc.addPage();
+        y = 15;
       }
 
-      if ([5, 6, 7].includes(data.column.index)) {
-        data.cell.styles.halign = "right";
+      // =====================================================
+      // THÔNG TIN CHUYỂN KHOẢN
+      // =====================================================
+
+      doc.setFont("NotoSans", "bold");
+      doc.setFontSize(11);
+
+      doc.text("THÔNG TIN CHUYỂN KHOẢN", 15, y);
+
+      // =====================================================
+      // THÔNG TIN NGÂN HÀNG
+      // =====================================================
+
+      let infoY = y + 7;
+
+      doc.setFont("NotoSans", "normal");
+      doc.setFontSize(10);
+
+      doc.text(`Ngân hàng: ${settings?.bankName || ""}`, 15, infoY);
+
+      infoY += 6;
+
+      doc.text(`Số tài khoản: ${settings?.bankAccount || ""}`, 15, infoY);
+
+      infoY += 6;
+
+      doc.text(`Chủ tài khoản: ${settings?.bankOwner || ""}`, 15, infoY);
+
+      // =====================================================
+      // QR CODE
+      // =====================================================
+
+      if (qrCode) {
+        const qrX = pageWidth - 10 - qrSize;
+        const qrY = y + 5;
+
+        doc.setFont("NotoSans", "bold");
+        doc.setFontSize(10);
+
+        doc.text("QR CHUYỂN KHOẢN", qrX + qrSize / 2, qrY, {
+          align: "center",
+        });
+
+        doc.addImage(qrCode, qrX, qrY + 4, qrSize, qrSize);
       }
-    }
-  },
-});
 
+      // =====================================================
+      // XÁC ĐỊNH VỊ TRÍ SAU PHẦN NGÂN HÀNG / QR
+      // =====================================================
 
+      if (qrCode) {
+        y = Math.max(infoY, y + 5 + 4 + qrSize) + 10;
+      } else {
+        y = infoY + 10;
+      }
 
+      // =====================================================
+      // GHI CHÚ
+      // =====================================================
 
-// =====================================================
-// THÔNG TIN CHUYỂN KHOẢN + QR + GHI CHÚ
-// TỰ ĐỘNG XỬ LÝ XUỐNG TRANG
-// =====================================================
+      const noteText = settings?.parentNote || "";
 
-const pageHeight = doc.internal.pageSize.getHeight();
-const pageWidth = doc.internal.pageSize.getWidth();
+      if (noteText.trim()) {
+        // ---------------------------------------------------
+        // Kiểm tra còn đủ chỗ cho ghi chú
+        // ---------------------------------------------------
 
-let y = (doc.lastAutoTable?.finalY || 20) + 10;
+        if (y + 15 > pageHeight - 15) {
+          doc.addPage();
+          y = 15;
+        }
 
-const qrCode = localStorage.getItem("teacher_qr_code");
-const qrSize = 40;
+        doc.setFont("NotoSans", "normal");
+        doc.setFontSize(10);
 
-// =====================================================
-// KIỂM TRA CÒN ĐỦ CHỖ KHÔNG
-// =====================================================
+        // ---------------------------------------------------
+        // Chia ghi chú thành nhiều dòng
+        // ---------------------------------------------------
 
-const requiredHeight = qrCode ? 65 : 35;
+        const notes = doc.splitTextToSize(noteText, pageWidth - 30);
 
-if (y + requiredHeight > pageHeight - 15) {
-  doc.addPage();
-  y = 15;
-}
+        const lineHeight = 5;
 
-// =====================================================
-// THÔNG TIN CHUYỂN KHOẢN
-// =====================================================
+        let currentIndex = 0;
 
-doc.setFont("NotoSans", "bold");
-doc.setFontSize(11);
+        // ---------------------------------------------------
+        // Tự động chia ghi chú sang nhiều trang
+        // ---------------------------------------------------
 
-doc.text(
-  "THÔNG TIN CHUYỂN KHOẢN",
-  15,
-  y
-);
+        while (currentIndex < notes.length) {
+          const availableHeight = pageHeight - 15 - y;
 
-// =====================================================
-// THÔNG TIN NGÂN HÀNG
-// =====================================================
+          const maxLines = Math.max(
+            1,
+            Math.floor(availableHeight / lineHeight),
+          );
 
-let infoY = y + 7;
+          const linesThisPage = notes.slice(
+            currentIndex,
+            currentIndex + maxLines,
+          );
 
-doc.setFont("NotoSans", "normal");
-doc.setFontSize(10);
+          doc.text(linesThisPage, 15, y);
 
-doc.text(
-  `Ngân hàng: ${settings?.bankName || ""}`,
-  15,
-  infoY
-);
+          currentIndex += linesThisPage.length;
 
-infoY += 6;
+          // Nếu còn ghi chú -> sang trang mới
+          if (currentIndex < notes.length) {
+            doc.addPage();
 
-doc.text(
-  `Số tài khoản: ${settings?.bankAccount || ""}`,
-  15,
-  infoY
-);
+            y = 15;
+          }
+        }
+      }
 
-infoY += 6;
+      // =====================================================
+      // TÊN FILE PDF
+      // =====================================================
 
-doc.text(
-  `Chủ tài khoản: ${settings?.bankOwner || ""}`,
-  15,
-  infoY
-);
+      let filename = `hoc-phi-${month}`;
 
-// =====================================================
-// QR CODE
-// =====================================================
+      if (filterType === "class") {
+        filename += `-lop-${selectedClass.replaceAll(" ", "-")}`;
+      } else {
+        filename += "-tat-ca";
+      }
 
-if (qrCode) {
-
-  const qrX = pageWidth - 10 - qrSize;
-  const qrY = y + 5;
-
-  doc.setFont("NotoSans", "bold");
-  doc.setFontSize(10);
-
-  doc.text(
-    "QR CHUYỂN KHOẢN",
-    qrX + qrSize / 2,
-    qrY,
-    {
-      align: "center",
-    }
-  );
-
-  doc.addImage(
-    qrCode,
-    qrX,
-    qrY + 4,
-    qrSize,
-    qrSize
-  );
-}
-
-// =====================================================
-// XÁC ĐỊNH VỊ TRÍ SAU PHẦN NGÂN HÀNG / QR
-// =====================================================
-
-if (qrCode) {
-
-  y = Math.max(
-    infoY,
-    y + 5 + 4 + qrSize
-  ) + 10;
-
-} else {
-
-  y = infoY + 10;
-}
-
-// =====================================================
-// GHI CHÚ
-// =====================================================
-
-const noteText = settings?.parentNote || "";
-
-if (noteText.trim()) {
-
-  // ---------------------------------------------------
-  // Kiểm tra còn đủ chỗ cho ghi chú
-  // ---------------------------------------------------
-
-  if (y + 15 > pageHeight - 15) {
-    doc.addPage();
-    y = 15;
-  }
-
-  doc.setFont("NotoSans", "normal");
-  doc.setFontSize(10);
-
-  // ---------------------------------------------------
-  // Chia ghi chú thành nhiều dòng
-  // ---------------------------------------------------
-
-  const notes = doc.splitTextToSize(
-    noteText,
-    pageWidth - 30
-  );
-
-  const lineHeight = 5;
-
-  let currentIndex = 0;
-
-  // ---------------------------------------------------
-  // Tự động chia ghi chú sang nhiều trang
-  // ---------------------------------------------------
-
-  while (currentIndex < notes.length) {
-
-    const availableHeight =
-      pageHeight - 15 - y;
-
-    const maxLines = Math.max(
-      1,
-      Math.floor(
-        availableHeight / lineHeight
-      )
-    );
-
-    const linesThisPage = notes.slice(
-      currentIndex,
-      currentIndex + maxLines
-    );
-
-    doc.text(
-      linesThisPage,
-      15,
-      y
-    );
-
-    currentIndex += linesThisPage.length;
-
-    // Nếu còn ghi chú -> sang trang mới
-    if (currentIndex < notes.length) {
-
-      doc.addPage();
-
-      y = 15;
-    }
-  }
-}
-
-// =====================================================
-// TÊN FILE PDF
-// =====================================================
-
-let filename = `hoc-phi-${month}`;
-
-if (filterType === "class") {
-
-  filename += `-lop-${selectedClass.replaceAll(
-    " ",
-    "-"
-  )}`;
-
-} else {
-
-  filename += "-tat-ca";
-}
-
-doc.save(`${filename}.pdf`);
-
-
-
+      doc.save(`${filename}.pdf`);
     } catch (e) {
       console.error(e);
 
