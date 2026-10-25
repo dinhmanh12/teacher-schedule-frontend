@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CalendarDays,
@@ -26,6 +26,21 @@ const money = (n) =>
 
 const today = () => new Date().toISOString().slice(0, 10);
 const currentMonth = () => today().slice(0, 7);
+
+const dedupeLessons = (items = []) => {
+  const seen = new Set();
+  return items.filter((lesson) => {
+    const key = [
+      Number(lesson.studentId),
+      String(lesson.lessonDate || "").slice(0, 10),
+      String(lesson.time || "").trim(),
+      String(lesson.subject || "").trim().toLowerCase(),
+    ].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 const dayIndex = (label) =>
   days.indexOf(label) + 1 === 7 ? 0 : days.indexOf(label) + 1;
@@ -68,6 +83,7 @@ function App() {
         body: JSON.stringify({
           studentId: data.studentId,
           startDate: data.startDate,
+          endDate: data.endDate,
           dayOfWeek: data.dayOfWeek,
           time: data.time,
           subject: data.subject,
@@ -77,11 +93,13 @@ function App() {
         }),
       });
 
-      setLessons((prev) => [...res.lessons.reverse(), ...prev]);
+      // Tránh hiển thị trùng nếu request bị gửi lại hoặc backend trả về
+      // buổi học đã có sẵn.
+      setLessons((prev) => dedupeLessons([...(res.lessons || []), ...prev]));
 
-      setModal(null);
+            setModal(null);
 
-      notify(`Đã tạo ${res.count} buổi học đến hết năm.`);
+      notify(`Đã xử lý tạo ca học từ ${data.startDate} đến ${data.endDate}.`);
     } catch (err) {
       console.error(err);
       alert(err.message || "Không thể tạo ca học.");
@@ -167,7 +185,7 @@ function App() {
       setStudents(Array.isArray(studentsData) ? studentsData : []);
       setClasses(Array.isArray(classesData) ? classesData : []);
       setSchedules(Array.isArray(schedulesData) ? schedulesData : []);
-      setLessons(Array.isArray(lessonsData) ? lessonsData : []);
+      setLessons(dedupeLessons(Array.isArray(lessonsData) ? lessonsData : []));
       setSlots(Array.isArray(slotsData) ? slotsData : []);
       setAttendance(Array.isArray(attendanceData) ? attendanceData : []);
       setPayments(Array.isArray(paymentsData) ? paymentsData : []);
@@ -1287,12 +1305,12 @@ function Schedule({
       <PageTitle
         title="Thời gian biểu"
         desc="Lịch học cố định và các buổi học thực tế trong tuần."
-        action={
-          <button className="primary" onClick={onAdd}>
-            <Plus size={18} />
-            Thêm lịch học
-          </button>
-        }
+        // action={
+        //   <button className="primary" onClick={onAdd}>
+        //     <Plus size={18} />
+        //     Thêm lịch học
+        //   </button>
+        // }
       />
 
       {/* Bộ lọc */}
@@ -2132,14 +2150,11 @@ function Fees({
 
         y += 10;
 
-doc.setFont("NotoSans", "normal");
+        doc.setFont("NotoSans", "normal");
 
-const notes = doc.splitTextToSize(
-  settings?.parentNote || "",
-  175
-);
+        const notes = doc.splitTextToSize(settings?.parentNote || "", 175);
 
-doc.text(notes, 15, y);
+        doc.text(notes, 15, y);
 
         // QR nằm sát bên phải, ngang với thông tin chuyển khoản
         const qrCode = localStorage.getItem("teacher_qr_code");
@@ -3842,9 +3857,20 @@ function RecurringLessonModal({
     return `${y}-${m}-${day}`;
   });
 
+  const [endDate, setEndDate] = useState(() => `${new Date().getFullYear()}-12-31`);
+
   const [dayOfWeek, setDayOfWeek] = useState("1");
 
-  const [slotId, setSlotId] = useState(String(slots?.[0]?.id || ""));
+  const [selectedSlotId, setSelectedSlotId] = useState(
+    String(slots?.[0]?.id ?? ""),
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  const selectedSlot = slots.find(
+    (slot) => String(slot.id) === selectedSlotId,
+  );
+  const selectedSlotTime = getSlotTime(selectedSlot);
 
   // subjects trong App hiện tại là mảng string
   const [subject, setSubject] = useState(subjects?.[0] || "");
@@ -3891,8 +3917,18 @@ function RecurringLessonModal({
       return;
     }
 
-    if (!slotId) {
-      alert("Vui lòng chọn ca học.");
+    if (!endDate) {
+      alert("Vui lòng chọn ngày kết thúc.");
+      return;
+    }
+
+    if (endDate < startDate) {
+      alert("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.");
+      return;
+    }
+
+    if (!selectedSlot || !selectedSlotTime) {
+      alert("Vui lòng tạo khung giờ học trong phần Cài đặt trước.");
       return;
     }
 
@@ -3901,35 +3937,29 @@ function RecurringLessonModal({
       return;
     }
 
-    const selectedSlot = slots.find(
-      (slot) => String(slot.id) === String(slotId),
-    );
-
-    if (!selectedSlot) {
-      alert("Không tìm thấy ca học.");
-      return;
-    }
-
     const selectedStudent = students.find(
       (s) => Number(s.id) === Number(studentId),
     );
 
-    const time = getSlotTime(selectedSlot);
-
-    if (!time) {
-      alert("Ca học chưa có giờ bắt đầu/kết thúc.");
-      return;
+    // Chặn nhấn nút nhiều lần khi request đầu tiên chưa hoàn tất.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      await onSave({
+        studentId: Number(studentId),
+        startDate,
+        endDate,
+        dayOfWeek: Number(dayOfWeek),
+        time: selectedSlotTime,
+        subject,
+        className: selectedStudent?.className || "",
+        room: "",
+      });
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
     }
-
-    await onSave({
-      studentId: Number(studentId),
-      startDate,
-      dayOfWeek: Number(dayOfWeek),
-      time,
-      subject,
-      className: selectedStudent?.className || "",
-      room: "",
-    });
   };
 
   return (
@@ -3973,6 +4003,17 @@ function RecurringLessonModal({
           />
         </label>
 
+        {/* NGÀY KẾT THÚC */}
+        <label className="field">
+          <span>Ngày kết thúc</span>
+          <input
+            type="date"
+            value={endDate}
+            min={startDate || undefined}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+        </label>
+
         {/* THỨ */}
         <label className="field">
           <span>Thứ</span>
@@ -3991,23 +4032,27 @@ function RecurringLessonModal({
           </select>
         </label>
 
-        {/* CA HỌC */}
+        {/* CHỌN KHUNG GIỜ ĐÃ TẠO TRONG CÀI ĐẶT */}
         <label className="field">
-          <span>Ca học</span>
-
-          <select value={slotId} onChange={(e) => setSlotId(e.target.value)}>
-            <option value="">-- Chọn ca học --</option>
-
+          <span>Khung giờ học</span>
+          <select
+            value={selectedSlotId}
+            onChange={(e) => setSelectedSlotId(e.target.value)}
+            required
+          >
+            <option value="">-- Chọn khung giờ --</option>
             {slots.map((slot) => {
               const time = getSlotTime(slot);
-
               return (
-                <option key={slot.id} value={slot.id}>
+                <option key={slot.id} value={String(slot.id)}>
                   {slot.name ? `${slot.name} · ${time}` : time}
                 </option>
               );
             })}
           </select>
+          {slots.length === 0 && (
+            <small>Chưa có khung giờ. Hãy thêm khung giờ tại mục Cài đặt.</small>
+          )}
         </label>
 
         {/* MÔN HỌC */}
@@ -4101,9 +4146,8 @@ function RecurringLessonModal({
             lineHeight: 1.5,
           }}
         >
-          Ca học này sẽ được tự động tạo cho tất cả các tuần từ ngày bắt đầu đến
-          hết ngày
-          <b> 31/12</b>.
+          Ca học này sẽ được tự động lặp lại mỗi tuần vào thứ đã chọn, từ ngày
+          bắt đầu đến ngày kết thúc (bao gồm cả hai ngày nếu trùng thứ học).
         </div>
 
         {/* BUTTON */}
@@ -4112,9 +4156,14 @@ function RecurringLessonModal({
             Hủy
           </button>
 
-          <button type="button" className="primary" onClick={submit}>
+          <button
+            type="button"
+            className="primary"
+            onClick={submit}
+            disabled={isSaving || slots.length === 0}
+          >
             <CalendarDays size={18} />
-            Tạo lịch cả năm
+            {isSaving ? "Đang tạo..." : "Tạo ca học định kỳ"}
           </button>
         </div>
       </div>
