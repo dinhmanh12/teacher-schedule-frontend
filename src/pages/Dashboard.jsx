@@ -57,21 +57,42 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
     );
   }
 
+  const upcoming = todays.find((x) => x.time.slice(8) > clock());
+  const started = upcoming && upcoming.time <= clock();
+
   return (
-    <>
-      <PageHead
-        title={`${dayName(now)}, ${fullDate(now)}`}
-        desc={
-          todays.length
-            ? `Hôm nay có ${todays.length} buổi học, đã điểm danh ${marked}.`
-            : "Hôm nay không có buổi học nào."
-        }
-      >
+    <div className="today">
+      <header className="hero">
+        <div className={dayName(now) === "Chủ nhật" ? "sheet is-sunday" : "sheet"} aria-hidden="true">
+          <span>
+            Tháng {Number(now.slice(5, 7))} <i>{now.slice(0, 4)}</i>
+          </span>
+          <b>{Number(now.slice(8))}</b>
+          <span>{dayName(now)}</span>
+        </div>
+        <div className="hero-text">
+          <p className="hero-day">
+            {dayName(now)}, {fullDate(now)}
+          </p>
+          <h1>
+            {todays.length
+              ? `Hôm nay có ${todays.length} buổi học`
+              : "Hôm nay không có buổi học"}
+          </h1>
+          {todays.length > 0 && (
+            <p>
+              Đã điểm danh {marked}.
+              {upcoming &&
+                ` ${started ? "Đang diễn ra" : `Buổi tiếp theo lúc ${upcoming.time.slice(0, 5)}`}: ${upcoming.subject}, ${upcoming.studentName}.`}
+            </p>
+          )}
+        </div>
         <button className="btn btn-primary" onClick={() => onAdd({})}>
           <CalendarPlus size={17} />
           Thêm lịch học
         </button>
-      </PageHead>
+        {todays.length > 0 && <DayTrack lessons={todays} onOpen={onOpenLesson} />}
+      </header>
 
       <LoadState {...state} />
 
@@ -183,6 +204,61 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
           </section>
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+const clock = () => new Date().toTimeString().slice(0, 5);
+const minutes = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+
+/* Dòng thời gian trong ngày: vị trí và độ dài khối đúng theo giờ học */
+function DayTrack({ lessons, onOpen }) {
+  const groups = [];
+  for (const x of lessons) {
+    const same = groups.find((g) => g.time === x.time && g.subject === x.subject);
+    if (same) same.items.push(x);
+    else groups.push({ time: x.time, subject: x.subject, items: [x] });
+  }
+  const lanes = [];
+  for (const g of groups) {
+    g.start = minutes(g.time);
+    g.end = minutes(g.time.slice(8));
+    g.lane = lanes.findIndex((end) => end <= g.start);
+    if (g.lane < 0) g.lane = lanes.length;
+    lanes[g.lane] = g.end;
+  }
+  const from = Math.floor(Math.min(...groups.map((g) => g.start)) / 60);
+  const to = Math.ceil(Math.max(...groups.map((g) => g.end)) / 60);
+  const at = (value) => `${((value - from * 60) / ((to - from) * 60)) * 100}%`;
+  const now = minutes(clock());
+
+  return (
+    <div className="track-scroll">
+      <div className="track" style={{ "--lanes": lanes.length }}>
+        {Array.from({ length: to - from }, (_, i) => (
+          <span className="track-hour" key={i} style={{ left: at((from + i) * 60) }}>
+            {from + i}:00
+          </span>
+        ))}
+        {groups.map((g) => (
+          <button
+            key={g.time + g.subject}
+            className={`track-item ${subjectTone(g.subject)}`}
+            style={{
+              left: at(g.start),
+              width: `calc(${at(from * 60 + g.end - g.start)} - 4px)`,
+              top: `calc(26px + ${g.lane} * 66px)`,
+            }}
+            onClick={() => onOpen(g.items[0])}
+          >
+            <b>{g.subject}</b>
+            <span>{g.items.map((x) => x.studentName.split(" ").pop()).join(", ")}</span>
+          </button>
+        ))}
+        {now > from * 60 && now < to * 60 && (
+          <i className="track-now" style={{ left: at(now) }} />
+        )}
+      </div>
+    </div>
   );
 }
