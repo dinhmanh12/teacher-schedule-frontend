@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertCircle,
   CalendarDays,
   ClipboardCheck,
   House,
@@ -84,7 +85,11 @@ function Admin() {
   }, [check]);
 
   if (!auth) return <Waiting error={error} retry={check} />;
-  if (!auth.signedIn) return <Login onDone={check} />;
+  if (!auth.signedIn) {
+    return (
+      <Login onDone={() => setAuth({ required: true, signedIn: true })} />
+    );
+  }
 
   return (
     <StoreProvider>
@@ -143,7 +148,7 @@ function Login({ onDone }) {
         body: { password },
       });
       setToken(token);
-      await onDone();
+      onDone();
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -178,7 +183,7 @@ function Login({ onDone }) {
 }
 
 function Shell({ auth, onLogout }) {
-  const { status, error, loadAll, settings } = useStore();
+  const { status, error, loadAll, settings, stale, refreshAll } = useStore();
   const page = usePage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState(null);
@@ -216,6 +221,15 @@ function Shell({ auth, onLogout }) {
       </aside>
 
       <main className="content">
+        {stale && (
+          <div className="notice notice-warn" role="alert">
+            <AlertCircle size={18} />
+            <span>Mạng chập chờn nên trang này có thể chưa phải bản mới nhất.</span>
+            <button className="btn btn-small" onClick={refreshAll}>
+              Tải lại
+            </button>
+          </div>
+        )}
         <Page
           auth={auth}
           onLogout={onLogout}

@@ -34,8 +34,11 @@ export async function api(path, { method = "GET", body } = {}) {
   if (response.status === 401 && path !== "/login") onUnauthorized();
 
   if (!response.ok || data === null) {
-    throw new Error(
-      data?.message || "Máy chủ chưa phản hồi. Vui lòng thử lại sau ít phút."
+    throw Object.assign(
+      new Error(
+        data?.message || "Máy chủ chưa phản hồi. Vui lòng thử lại sau ít phút."
+      ),
+      { status: response.status }
     );
   }
 

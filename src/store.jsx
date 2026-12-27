@@ -65,6 +65,9 @@ function dedupeLessons(items) {
   );
 }
 
+// Mở lại tab sau ngần này thì tải lại, phòng khi đã điểm danh ở máy khác.
+const REFRESH_AFTER = 5 * 60 * 1000;
+
 /*
  * Bản cũ chỉ lưu môn học và ảnh QR trên từng trình duyệt.
  * Chuyển chúng lên máy chủ một lần để máy nào cũng thấy.
@@ -106,7 +109,13 @@ export function StoreProvider({ children }) {
   const [lessonError, setLessonError] = useState("");
   const [toast, setToast] = useState(null);
   const [question, setQuestion] = useState(null);
+  const [stale, setStale] = useState(false);
   const requested = useRef(new Set());
+  const loadedMonths = useRef(new Set());
+  const loadedAt = useRef(0);
+  // Tăng sau mỗi lần điểm danh: dữ liệu xin trước đó đã cũ, phải xin lại.
+  const marks = useRef(0);
+  const latestFetch = useRef({});
 
   const notify = useCallback((message, kind = "success") => {
     setToast({ message, kind, id: Date.now() });
@@ -136,13 +145,27 @@ export function StoreProvider({ children }) {
     []
   );
 
-  /* Tải lại một vài phần dữ liệu mà không làm chớp hay mất trạng thái trang */
+  /*
+   * Tải lại một vài phần dữ liệu mà không làm chớp hay mất trạng thái trang.
+   * Không ném lỗi: việc lưu trước đó đã xong, báo thất bại sẽ khiến người dùng
+   * lưu lại lần nữa (ví dụ thu tiền hai lần).
+   */
   const refresh = useCallback(async (...keys) => {
-    const values = await Promise.all(keys.map((key) => api(ENDPOINTS[key])));
-    setData((prev) => ({
-      ...prev,
-      ...Object.fromEntries(keys.map((key, i) => [key, values[i]])),
-    }));
+    const before = marks.current;
+
+    try {
+      const values = await Promise.all(keys.map((key) => api(ENDPOINTS[key])));
+      if (marks.current !== before) return refresh(...keys);
+
+      setData((prev) => ({
+        ...prev,
+        ...Object.fromEntries(keys.map((key, i) => [key, values[i]])),
+      }));
+      return true;
+    } catch {
+      setStale(true);
+      return false;
+    }
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -159,6 +182,7 @@ export function StoreProvider({ children }) {
       if (local.moved) next.subjects = await api(ENDPOINTS.subjects);
 
       setData(next);
+      loadedAt.current = Date.now();
       setStatus("ready");
     } catch (e) {
       setError(e.message);
@@ -171,7 +195,14 @@ export function StoreProvider({ children }) {
   }, [loadAll]);
 
   const fetchMonths = useCallback(async (months) => {
-    months.forEach((month) => requested.current.add(month));
+    const before = marks.current;
+    const token = {};
+
+    months.forEach((month) => {
+      requested.current.add(month);
+      latestFetch.current[month] = token;
+    });
+    setLessonError("");
 
     try {
       const results = await Promise.all(
@@ -180,14 +211,27 @@ export function StoreProvider({ children }) {
           return api(`/lessons?from=${from}&to=${to}`);
         })
       );
-      setLessonError("");
+      // Bỏ qua tháng đã có lần tải mới hơn.
+      const current = months.filter(
+        (month) => latestFetch.current[month] === token
+      );
+      if (marks.current !== before) return fetchMonths(current);
+
+      current.forEach((month) => loadedMonths.current.add(month));
       setLessonsByMonth((prev) => ({
         ...prev,
-        ...Object.fromEntries(months.map((month, i) => [month, results[i]])),
+        ...Object.fromEntries(
+          current.map((month) => [month, results[months.indexOf(month)]])
+        ),
       }));
+      return true;
     } catch (e) {
-      months.forEach((month) => requested.current.delete(month));
+      // Tháng chưa từng tải được thì để lần xem sau xin lại.
+      months
+        .filter((month) => !loadedMonths.current.has(month))
+        .forEach((month) => requested.current.delete(month));
       setLessonError(e.message);
+      return false;
     }
   }, []);
 
@@ -199,10 +243,35 @@ export function StoreProvider({ children }) {
     [fetchMonths]
   );
 
-  const refreshLessons = useCallback(
-    () => fetchMonths([...requested.current]),
-    [fetchMonths]
-  );
+  const refreshLessons = useCallback(async () => {
+    const done = await fetchMonths([...requested.current]);
+    if (!done) setStale(true);
+    return done;
+  }, [fetchMonths]);
+
+  const refreshAll = useCallback(async () => {
+    loadedAt.current = Date.now();
+    const done = await Promise.all([
+      refresh(...Object.keys(ENDPOINTS)),
+      refreshLessons(),
+    ]);
+    if (done.every(Boolean)) setStale(false);
+  }, [refresh, refreshLessons]);
+
+  useEffect(() => {
+    if (status !== "ready") return undefined;
+
+    const update = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - loadedAt.current > REFRESH_AFTER
+      ) {
+        refreshAll();
+      }
+    };
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [status, refreshAll]);
 
   const mark = useCallback(
     async (lessons, nextStatus) => {
@@ -214,6 +283,7 @@ export function StoreProvider({ children }) {
           },
         });
         const changed = new Map(results.map((x) => [x.lesson.id, x]));
+        marks.current += 1;
 
         setLessonsByMonth((prev) =>
           Object.fromEntries(
@@ -318,6 +388,8 @@ export function StoreProvider({ children }) {
       error,
       loadAll,
       refresh,
+      refreshAll,
+      stale,
       notify,
       ask,
       toast,
@@ -337,6 +409,8 @@ export function StoreProvider({ children }) {
       error,
       loadAll,
       refresh,
+      refreshAll,
+      stale,
       notify,
       ask,
       toast,

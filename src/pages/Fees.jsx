@@ -44,7 +44,12 @@ export default function Fees() {
   const exportPdf = async (kind) => {
     setExporting(kind);
     try {
-      const pdf = await import("../lib/pdf.js");
+      // Phần này chỉ tải khi cần, và đổi tên file sau mỗi lần cập nhật web.
+      const pdf = await import("../lib/pdf.js").catch(() => null);
+      if (!pdf) {
+        notify("Chưa tải được phần xuất PDF. Hãy tải lại trang rồi thử lại.", "error");
+        return;
+      }
       const options = { entries: rows, month, settings };
 
       if (kind === "slips") {
@@ -241,7 +246,9 @@ function Remaining({ entry }) {
 function PaymentDialog({ entry, month, onClose }) {
   const { ask, notify, refresh } = useStore();
   const { student, payments, total, paid, remaining } = entry;
-  const [amount, setAmount] = useState(remaining > 0 ? remaining : "");
+  // Chưa gõ gì thì luôn gợi ý đúng số còn thiếu, kể cả sau khi sửa khoản cũ.
+  const [typed, setAmount] = useState(null);
+  const amount = typed ?? (remaining > 0 ? remaining : "");
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -290,6 +297,7 @@ function PaymentDialog({ entry, month, onClose }) {
   };
 
   const saveEdit = async () => {
+    if (!editing.amount) return;
     const done = await run(
       () =>
         api(`/payments/${editing.id}`, {
@@ -337,6 +345,12 @@ function PaymentDialog({ entry, month, onClose }) {
                         onChange={(value) =>
                           setEditing({ ...editing, amount: value })
                         }
+                        onKeyDown={(e) => {
+                          // Enter là lưu khoản đang sửa, không phải thu thêm.
+                          if (e.key !== "Enter") return;
+                          e.preventDefault();
+                          saveEdit();
+                        }}
                       />
                       <button
                         type="button"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Empty, Stepper } from "../components/ui.jsx";
 import { DayStrip, StatusMark, WeekTable } from "../components/Week.jsx";
 import { Logo } from "../components/Logo.jsx";
@@ -16,14 +16,21 @@ import {
 
 export default function Public({ token }) {
   const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const [slow, setSlow] = useState(false);
   const [day, setDay] = useState(today());
 
-  useEffect(() => {
-    api(`/share/${encodeURIComponent(token)}`)
-      .then(setData)
-      .catch((e) => setError(e.message));
+  const load = useCallback(() => {
+    setError(null);
+    api(`/share/${encodeURIComponent(token)}`).then(setData).catch(setError);
   }, [token]);
+
+  useEffect(load, [load]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
 
   if (!data) {
     return (
@@ -32,10 +39,21 @@ export default function Public({ token }) {
         {error ? (
           <>
             <h1>Không mở được lịch học</h1>
-            <p>{error} Hãy hỏi giáo viên để nhận link mới.</p>
+            <p>
+              {error.message}
+              {error.status === 404 && " Hãy hỏi giáo viên để nhận link mới."}
+            </p>
+            {error.status !== 404 && (
+              <button className="btn btn-primary" onClick={load}>
+                Thử lại
+              </button>
+            )}
           </>
         ) : (
-          <p role="status">Đang tải lịch học...</p>
+          <p role="status">
+            Đang tải lịch học...
+            {slow && " Máy chủ đang khởi động, có thể mất khoảng một phút."}
+          </p>
         )}
       </main>
     );
@@ -46,8 +64,9 @@ export default function Public({ token }) {
   const lessons = data.lessons
     .filter((x) => x.lessonDate >= monday && x.lessonDate <= dates[6])
     .sort((a, b) => a.time.localeCompare(b.time));
+  const now = `${today()} ${new Date().toTimeString().slice(0, 5)}`;
   const upcoming = data.lessons.find(
-    (x) => x.lessonDate >= today() && x.status === "pending"
+    (x) => `${x.lessonDate} ${x.time.slice(8)}` > now && x.status === "pending"
   );
   const ofDay = lessons.filter((x) => x.lessonDate === day);
 

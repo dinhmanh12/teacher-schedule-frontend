@@ -109,7 +109,8 @@ export function AddLessonDialog({ initial = {}, onClose }) {
   const startDate = initial.date || today();
   const [mode, setMode] = useState(initial.mode || "once");
   const [target, setTarget] = useState(
-    initial.studentId
+    // Đang xem một em tạm nghỉ thì không thêm lịch cho em đó được.
+    active.some((x) => x.id === initial.studentId)
       ? `s:${initial.studentId}`
       : active[0]
         ? `s:${active[0].id}`
@@ -298,14 +299,17 @@ function DayPicker({ value, onChange }) {
 export function LessonDialog({ lesson, onClose, onEditSchedule }) {
   const { schedules, notify, refresh, refreshLessons, removeLesson } =
     useStore();
-  const [v, setV] = useState({
+  // Chỉ giữ phần đã sửa: điểm danh ngay trong hộp thoại có thể đổi học phí.
+  const [edits, setEdits] = useState({});
+  const v = {
     lessonDate: lesson.lessonDate,
     time: lesson.time,
     subject: lesson.subject,
     room: lesson.room,
     fee: lesson.fee,
-  });
-  const set = (changes) => setV((prev) => ({ ...prev, ...changes }));
+    ...edits,
+  };
+  const set = (changes) => setEdits((prev) => ({ ...prev, ...changes }));
   const schedule = schedules.find((x) => x.id === lesson.scheduleId);
 
   const save = async () => {
