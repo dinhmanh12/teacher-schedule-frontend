@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Empty, Stepper } from "../components/ui.jsx";
 import { DayStrip, StatusMark, WeekTable } from "../components/Week.jsx";
+import { LoadingScreen } from "../components/Loading.jsx";
 import { Logo } from "../components/Logo.jsx";
 import { api } from "../lib/api.js";
 import {
@@ -17,7 +18,6 @@ import {
 export default function Public({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [slow, setSlow] = useState(false);
   const [day, setDay] = useState(today());
 
   const load = useCallback(() => {
@@ -27,37 +27,25 @@ export default function Public({ token }) {
 
   useEffect(load, [load]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), 4000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (!data) {
+  if (error) {
     return (
       <main className="center">
         <Logo />
-        {error ? (
-          <>
-            <h1>Không mở được lịch học</h1>
-            <p>
-              {error.message}
-              {error.status === 404 && " Hãy hỏi giáo viên để nhận link mới."}
-            </p>
-            {error.status !== 404 && (
-              <button className="btn btn-primary" onClick={load}>
-                Thử lại
-              </button>
-            )}
-          </>
-        ) : (
-          <p role="status">
-            Đang tải lịch học...
-            {slow && " Máy chủ đang khởi động, có thể mất khoảng một phút."}
-          </p>
+        <h1>Không mở được lịch học</h1>
+        <p>
+          {error.message}
+          {error.status === 404 && " Hãy hỏi giáo viên để nhận link mới."}
+        </p>
+        {error.status !== 404 && (
+          <button className="btn btn-primary" onClick={load}>
+            Thử lại
+          </button>
         )}
       </main>
     );
   }
+
+  if (!data) return <LoadingScreen title="Đang tải lịch học..." />;
 
   const monday = mondayOf(day);
   const dates = weekOf(monday);

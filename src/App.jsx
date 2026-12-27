@@ -15,6 +15,7 @@ import {
   LessonDialog,
   ScheduleDialog,
 } from "./components/LessonDialogs.jsx";
+import { LoadingScreen, WaitingBar } from "./components/Loading.jsx";
 import { Logo } from "./components/Logo.jsx";
 import { ConfirmDialog, Field, Toast } from "./components/ui.jsx";
 import { api, setToken, setUnauthorizedHandler } from "./lib/api.js";
@@ -105,30 +106,16 @@ function Admin() {
 }
 
 function Waiting({ error, retry }) {
-  const [slow, setSlow] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), 4000);
-    return () => clearTimeout(timer);
-  }, []);
+  if (!error) return <LoadingScreen />;
 
   return (
     <main className="center">
       <Logo />
-      {error ? (
-        <>
-          <h1>Chưa tải được dữ liệu</h1>
-          <p role="alert">{error}</p>
-          <button className="btn btn-primary" onClick={retry}>
-            Thử lại
-          </button>
-        </>
-      ) : (
-        <p role="status">
-          Đang tải dữ liệu...
-          {slow && " Máy chủ đang khởi động, có thể mất khoảng một phút."}
-        </p>
-      )}
+      <h1>Chưa tải được dữ liệu</h1>
+      <p role="alert">{error}</p>
+      <button className="btn btn-primary" onClick={retry}>
+        Thử lại
+      </button>
     </main>
   );
 }
@@ -159,6 +146,7 @@ function Login({ onDone }) {
     <main className="center">
       <Logo />
       <h1>Đăng nhập trang quản lý</h1>
+      <WaitingBar />
       <form className="login" onSubmit={submit}>
         <Field
           label="Mật khẩu"
@@ -277,6 +265,7 @@ function Shell({ auth, onLogout }) {
       {dialog?.type === "schedule" && (
         <ScheduleDialog schedule={dialog.schedule} onClose={close} />
       )}
+      <WaitingBar />
       <ConfirmDialog />
       <Toast />
     </div>
