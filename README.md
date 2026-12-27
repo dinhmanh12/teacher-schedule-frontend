@@ -1,35 +1,35 @@
-# Teacher Schedule v2
+# Teacher Schedule
 
-Ứng dụng thời gian biểu giáo viên + quản lý học sinh + tính học phí theo buổi.
+Ứng dụng thời gian biểu giáo viên: lịch dạy, học sinh, điểm danh, học phí theo buổi, phiếu PDF và link lịch học cho phụ huynh.
 
-## Tính năng mới
-- Học phí riêng cho từng học sinh (VNĐ/buổi).
-- Điểm danh từng buổi: Đã học/Nghỉ.
-- Tự tính tổng tiền theo số buổi đã học.
-- Ghi nhận tiền đã thanh toán và số tiền còn lại.
-- Tạo link chia sẻ riêng cho từng học sinh; link chỉ trả về lịch của học sinh đó.
-- Lịch có thể gán cho cả lớp hoặc một học sinh cụ thể.
-- Tùy chỉnh giờ bắt đầu/kết thúc từng tiết.
+## Chạy trên máy cá nhân (Windows)
 
-## Chạy local trên Windows
-Mở CMD tại thư mục project:
+Cần Node.js 20 trở lên. Mở `run-all.bat`: file này tự cài thư viện, chạy backend, frontend và tạo link Cloudflare nếu máy có `cloudflared`.
 
-```cmd
-npm install
-cd backend
-npm install
-cd ..
-run-all.bat
-```
+- Web: http://localhost:5173
+- Kiểm tra backend: http://localhost:4000/api/health
 
-Frontend: http://localhost:5173
-Backend: http://localhost:4000/api/health
+Khi không có `DATABASE_URL`, dữ liệu nằm trong `backend/data/pgdata`. Sao lưu bằng cách tắt backend rồi chép thư mục này.
+
+## Cấu hình backend
+
+Chép `backend/.env.example` thành `backend/.env`, hoặc đặt trên hosting:
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `DATABASE_URL` | Địa chỉ PostgreSQL. Bắt buộc khi chạy trên hosting. |
+| `ADMIN_PASSWORD` | Mật khẩu trang quản lý. Bỏ trống thì ai có link web cũng vào được. |
+| `PORT` | Cổng backend, mặc định 4000. |
+| `APP_TIMEZONE` | Múi giờ, mặc định `Asia/Ho_Chi_Minh`. |
 
 ## Deploy
-Frontend có thể deploy Vercel/Cloudflare Pages. Backend có thể deploy Render.
-Khi deploy frontend, đặt biến môi trường `VITE_API_URL` thành URL API backend + `/api`.
 
-Ví dụ:
-`VITE_API_URL=https://your-backend.onrender.com/api`
+- Backend (Render): build `npm install`, start `npm start`, đặt `DATABASE_URL` và `ADMIN_PASSWORD`.
+- Frontend (Vercel, Cloudflare Pages): build `npm run build`, thư mục `dist`, đặt `VITE_API_URL=https://ten-backend.onrender.com/api`.
+- Deploy backend trước, frontend ngay sau đó: hai phần của bản này phải đi cùng nhau.
 
-Lưu ý: bản này vẫn dùng SQLite cho local/demo. Khi đưa lên production lâu dài, nên chuyển database sang PostgreSQL/Supabase.
+Bảng và cột mới được tự thêm khi backend khởi động. Nên sao lưu database trước lần nâng cấp đầu tiên.
+
+## Kiểm tra
+
+`cd backend` rồi `npm test`. Bài kiểm tra dùng database tạm, không đụng dữ liệu thật.
