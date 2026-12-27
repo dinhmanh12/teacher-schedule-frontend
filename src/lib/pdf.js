@@ -5,11 +5,11 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { dayName, fullDate, money, monthLabel, sum } from "./format.js";
 
-const GREEN = [31, 107, 79];
-const INK = [20, 35, 28];
-const MUTED = [91, 107, 99];
-const LINE = [214, 224, 217];
-const RED = [180, 45, 38];
+const BRAND = [35, 64, 217];
+const INK = [18, 22, 58];
+const MUTED = [90, 96, 125];
+const LINE = [220, 224, 238];
+const RED = [201, 44, 26];
 const MARGIN = 15;
 const QR_BOX = 42;
 
@@ -70,10 +70,10 @@ const tableStyles = {
   headStyles: {
     fontStyle: "bold",
     textColor: 255,
-    fillColor: GREEN,
+    fillColor: BRAND,
     lineWidth: 0,
   },
-  footStyles: { fontStyle: "bold", fillColor: [237, 243, 239] },
+  footStyles: { fontStyle: "bold", fillColor: [236, 239, 254] },
 };
 
 function ensureRoom(doc, y, height) {
@@ -139,7 +139,7 @@ function writeSlip(doc, entry, month, settings) {
   const { student, lessons, total, paid, remaining } = entry;
   const right = doc.internal.pageSize.getWidth() - MARGIN;
 
-  write(doc, "Phiếu học phí", MARGIN, 22, { size: 20, bold: true, color: GREEN });
+  write(doc, "Phiếu học phí", MARGIN, 22, { size: 20, bold: true, color: BRAND });
   write(doc, `Tháng ${monthLabel(month)}`, right, 22, {
     size: 13,
     bold: true,
@@ -220,8 +220,8 @@ function writeSlip(doc, entry, month, settings) {
     totals.push(["Đã thu", money(paid), INK]);
     totals.push(
       remaining >= 0
-        ? ["Còn thiếu", money(remaining), remaining > 0 ? RED : GREEN]
-        : ["Còn dư", money(-remaining), GREEN]
+        ? ["Còn thiếu", money(remaining), remaining > 0 ? RED : BRAND]
+        : ["Còn dư", money(-remaining), BRAND]
     );
   }
 
@@ -268,7 +268,7 @@ export async function saveSummary({ entries, month, settings, className }) {
     className ? `Tổng hợp học phí lớp ${className}` : "Tổng hợp học phí",
     MARGIN,
     20,
-    { size: 18, bold: true, color: GREEN }
+    { size: 18, bold: true, color: BRAND }
   );
   write(doc, `Tháng ${monthLabel(month)}`, right, 20, {
     size: 13,

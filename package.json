@@ -9,10 +9,7 @@
     "preview": "node node_modules/vite/bin/vite.js preview"
   },
   "dependencies": {
-    "@fontsource/be-vietnam-pro": "^6.0.0",
     "@fontsource/lexend": "^6.0.0",
-    "@fontsource/nunito": "^6.0.0",
-    "@fontsource/oswald": "^6.0.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "lucide-react": "^0.468.0",

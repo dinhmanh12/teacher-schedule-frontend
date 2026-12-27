@@ -1,12 +1,12 @@
-/* Trang lịch với một dấu tích phấn vàng */
+/* Trang lịch với một dấu tích trắng */
 export function Logo() {
   return (
     <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="2" y="5" width="28" height="24" rx="5" fill="#2f7d5c" />
-      <path d="M2 12h28" stroke="#17352b" strokeWidth="2" />
+      <rect x="2" y="5" width="28" height="24" rx="5" fill="#2340d9" />
+      <path d="M2 12h28" stroke="#8fa0ff" strokeWidth="2" />
       <path
         d="M10 2.5v6M22 2.5v6"
-        stroke="#f2c14e"
+        stroke="#ff7a3d"
         strokeWidth="2.6"
         strokeLinecap="round"
       />

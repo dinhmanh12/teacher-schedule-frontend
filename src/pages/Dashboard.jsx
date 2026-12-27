@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { CalendarPlus, UserPlus } from "lucide-react";
 import { Empty, LoadState, MarkButtons, PageHead } from "../components/ui.jsx";
 import {
@@ -27,7 +28,10 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
   const next = lessons.find((x) => x.lessonDate > now);
   const marked = todays.filter((x) => x.status !== "pending").length;
 
-  const fees = students.map((student) => ({ student, ...feesOf(student, month) }));
+  const fees = students.map((student) => ({
+    student,
+    ...feesOf(student, month),
+  }));
   const total = sum(fees, (x) => x.total);
   const paid = sum(fees, (x) => x.paid);
   const owing = fees
@@ -61,17 +65,10 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
   const started = upcoming && upcoming.time <= clock();
 
   return (
-    <div className="today">
+    <>
       <header className="hero">
-        <div className={dayName(now) === "Chủ nhật" ? "sheet is-sunday" : "sheet"} aria-hidden="true">
-          <span>
-            Tháng {Number(now.slice(5, 7))} <i>{now.slice(0, 4)}</i>
-          </span>
-          <b>{Number(now.slice(8))}</b>
-          <span>{dayName(now)}</span>
-        </div>
-        <div className="hero-text">
-          <p className="hero-day">
+        <div>
+          <p>
             {dayName(now)}, {fullDate(now)}
           </p>
           <h1>
@@ -87,11 +84,13 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
             </p>
           )}
         </div>
-        <button className="btn btn-primary" onClick={() => onAdd({})}>
+        <button className="btn" onClick={() => onAdd({})}>
           <CalendarPlus size={17} />
           Thêm lịch học
         </button>
-        {todays.length > 0 && <DayTrack lessons={todays} onOpen={onOpenLesson} />}
+        {todays.length > 0 && (
+          <DayTrack lessons={todays} onOpen={onOpenLesson} />
+        )}
       </header>
 
       <LoadState {...state} />
@@ -125,7 +124,11 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
             <ul className="agenda">
               {todays.map((x) => (
                 <li key={x.id} className={subjectTone(x.subject)}>
-                  <button className="agenda-main" onClick={() => onOpenLesson(x)}>
+                  <button
+                    id={`lesson-${x.id}`}
+                    className="agenda-main"
+                    onClick={() => onOpenLesson(x)}
+                  >
                     <time>{x.time}</time>
                     <b>{x.studentName}</b>
                     <span>
@@ -204,18 +207,21 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
           </section>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
 const clock = () => new Date().toTimeString().slice(0, 5);
-const minutes = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+const minutes = (value) =>
+  Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 
 /* Dòng thời gian trong ngày: vị trí và độ dài khối đúng theo giờ học */
 function DayTrack({ lessons, onOpen }) {
   const groups = [];
   for (const x of lessons) {
-    const same = groups.find((g) => g.time === x.time && g.subject === x.subject);
+    const same = groups.find(
+      (g) => g.time === x.time && g.subject === x.subject,
+    );
     if (same) same.items.push(x);
     else groups.push({ time: x.time, subject: x.subject, items: [x] });
   }
@@ -232,11 +238,34 @@ function DayTrack({ lessons, onOpen }) {
   const at = (value) => `${((value - from * 60) / ((to - from) * 60)) * 100}%`;
   const now = minutes(clock());
 
+  // Trên điện thoại chỉ thấy vài giờ một lúc: mở ra ngay chỗ hiện tại.
+  const box = useRef(null);
+  useEffect(() => {
+    const share = (now - from * 60) / ((to - from) * 60);
+    box.current.scrollLeft =
+      share * box.current.scrollWidth - box.current.clientWidth / 5;
+  }, []);
+
+  // Một học sinh thì mở buổi học; học nhóm thì đưa đến danh sách bên dưới.
+  const select = (items) => {
+    if (items.length === 1) return onOpen(items[0]);
+    const row = document.getElementById(`lesson-${items[0].id}`);
+    row.scrollIntoView({ block: "center" });
+    row.focus({ focusVisible: true });
+  };
+
   return (
-    <div className="track-scroll">
-      <div className="track" style={{ "--lanes": lanes.length }}>
+    <div className="track-scroll" ref={box}>
+      <div
+        className="track"
+        style={{ "--lanes": lanes.length, "--hours": to - from }}
+      >
         {Array.from({ length: to - from }, (_, i) => (
-          <span className="track-hour" key={i} style={{ left: at((from + i) * 60) }}>
+          <span
+            className="track-hour"
+            key={i}
+            style={{ left: at((from + i) * 60) }}
+          >
             {from + i}:00
           </span>
         ))}
@@ -249,10 +278,12 @@ function DayTrack({ lessons, onOpen }) {
               width: `calc(${at(from * 60 + g.end - g.start)} - 4px)`,
               top: `calc(26px + ${g.lane} * 66px)`,
             }}
-            onClick={() => onOpen(g.items[0])}
+            onClick={() => select(g.items)}
           >
             <b>{g.subject}</b>
-            <span>{g.items.map((x) => x.studentName.split(" ").pop()).join(", ")}</span>
+            <span>
+              {g.items.map((x) => x.studentName.split(" ").pop()).join(", ")}
+            </span>
           </button>
         ))}
         {now > from * 60 && now < to * 60 && (
