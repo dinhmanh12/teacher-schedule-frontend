@@ -1,0 +1,27 @@
+# Gọi máy chủ dậy buổi sáng và khi nó lỡ ngủ trong ngày.
+# Trong lúc thức, máy chủ tự giữ mình không ngủ (keep-awake.js ở kho backend).
+# Để ở kho này vì kho công khai được chạy Actions miễn phí không giới hạn phút.
+name: Đánh thức máy chủ
+
+on:
+  schedule:
+    # Giờ UTC: 23h đến 15h, tức 6h đến 22h giờ Việt Nam.
+    - cron: "7,27,47 23,0-15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: danh-thuc-may-chu
+
+jobs:
+  goi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # /api/auth không đụng tới database.
+      - run: >
+          curl --fail --silent --show-error --max-time 100
+          --retry 2 --retry-all-errors --output /dev/null
+          --write-out "HTTP %{http_code} sau %{time_total} giây\n"
+          https://teacher-schedule-backend-cufr.onrender.com/api/auth
