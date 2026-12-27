@@ -8,13 +8,21 @@ import {
   Segmented,
   Stepper,
 } from "../components/ui.jsx";
-import { DayStrip, WeekTable } from "../components/Week.jsx";
+import {
+  DayStrip,
+  MonthStrip,
+  MonthTable,
+  WeekTable,
+} from "../components/Week.jsx";
 import {
   DAYS,
   addDays,
+  addMonths,
   dayName,
   fullDate,
   mondayOf,
+  monthLabel,
+  monthRange,
   shortDate,
   subjectTone,
   today,
@@ -30,12 +38,29 @@ export default function Schedule({ onAdd, onOpenLesson, onEditSchedule }) {
 
   const monday = mondayOf(day);
   const dates = weekOf(monday);
-  const { lessons: all, ...state } = useLessons(monday, dates[6]);
+  const month = day.slice(0, 7);
+  const range =
+    view === "month" ? monthRange(month) : { from: monday, to: dates[6] };
+  const { lessons: all, ...state } = useLessons(range.from, range.to);
   const matches = (x) => !studentId || x.studentId === Number(studentId);
   const lessons = all.filter(matches);
   const fixed = schedules.filter(matches);
   const add = (initial) =>
     onAdd({ ...initial, studentId: Number(studentId) || undefined });
+
+  const moveMonth = (amount) => {
+    const next = addMonths(month, amount);
+    setDay(today().startsWith(next) ? today() : `${next}-01`);
+  };
+  const dayAgenda = (
+    <DayAgenda
+      date={day}
+      lessons={lessons.filter((x) => x.lessonDate === day)}
+      loading={state.loading}
+      onOpen={onOpenLesson}
+      onAdd={add}
+    />
+  );
 
   return (
     <>
@@ -46,7 +71,7 @@ export default function Schedule({ onAdd, onOpenLesson, onEditSchedule }) {
         <button
           className="btn btn-primary"
           onClick={() =>
-            add(view === "week" ? { date: day } : { mode: "weekly" })
+            add(view === "fixed" ? { mode: "weekly" } : { date: day })
           }
         >
           <CalendarPlus size={17} />
@@ -61,6 +86,7 @@ export default function Schedule({ onAdd, onOpenLesson, onEditSchedule }) {
           onChange={setView}
           options={[
             ["week", "Theo tuần"],
+            ["month", "Theo tháng"],
             ["fixed", "Lịch cố định"],
           ]}
         />
@@ -86,9 +112,18 @@ export default function Schedule({ onAdd, onOpenLesson, onEditSchedule }) {
             resetLabel="Tuần này"
           />
         )}
+        {view === "month" && (
+          <Stepper
+            label={`Tháng ${monthLabel(month)}`}
+            onPrev={() => moveMonth(-1)}
+            onNext={() => moveMonth(1)}
+            onReset={() => setDay(today())}
+            resetLabel="Tháng này"
+          />
+        )}
       </div>
 
-      {view === "week" ? (
+      {view === "week" && (
         <>
           <LoadState {...state} />
           <div className="only-wide">
@@ -111,16 +146,37 @@ export default function Schedule({ onAdd, onOpenLesson, onEditSchedule }) {
               value={day}
               onChange={setDay}
             />
-            <DayAgenda
-              date={day}
-              lessons={lessons.filter((x) => x.lessonDate === day)}
-              loading={state.loading}
-              onOpen={onOpenLesson}
-              onAdd={add}
-            />
+            {dayAgenda}
           </div>
         </>
-      ) : (
+      )}
+      {view === "month" && (
+        <>
+          <LoadState {...state} />
+          <div className="only-wide">
+            <MonthTable
+              month={month}
+              lessons={lessons}
+              onOpen={onOpenLesson}
+              onAdd={add}
+              onPickDay={(date) => {
+                setDay(date);
+                setView("week");
+              }}
+            />
+          </div>
+          <div className="only-narrow">
+            <MonthStrip
+              month={month}
+              lessons={lessons}
+              value={day}
+              onChange={setDay}
+            />
+            {dayAgenda}
+          </div>
+        </>
+      )}
+      {view === "fixed" && (
         <FixedSchedules items={fixed} onEdit={onEditSchedule} onAdd={add} />
       )}
     </>

@@ -1269,6 +1269,133 @@ button.chip:hover {
   color: var(--brand);
 }
 
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 880px;
+}
+
+.month-head {
+  padding: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.month-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 112px;
+  padding: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.month-head:not(:nth-child(7n + 1)),
+.month-cell:not(:nth-child(7n + 1)) {
+  border-left: 1px solid var(--line);
+}
+
+.month-cell.is-blank {
+  background: var(--brand-tint);
+}
+
+.month-date {
+  display: flex;
+  justify-content: space-between;
+}
+
+.month-date button {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-date button:hover {
+  background: var(--brand-soft);
+}
+
+.month-cell.is-today .month-date button:first-child {
+  background: var(--brand);
+  color: #fff;
+}
+
+.month-date .month-add {
+  color: transparent;
+}
+
+.month-cell:hover .month-add,
+.month-add:focus-visible {
+  color: var(--brand);
+}
+
+.month-group {
+  padding: 5px 3px 3px;
+  border-radius: 11px;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.month-group > span {
+  display: block;
+  padding: 0 5px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month-group button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.month-group button:hover {
+  background: var(--surface);
+}
+
+.month-group button b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.month-group svg {
+  flex: none;
+}
+
+.month-group .is-attended svg {
+  color: var(--ok-dark);
+}
+
+.month-group .is-absent {
+  color: var(--muted);
+}
+
+.month-group .is-absent svg {
+  color: var(--red);
+}
+
+.day-strip .strip-head {
+  justify-self: center;
+}
+
 .only-narrow {
   display: none;
 }

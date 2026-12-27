@@ -50,6 +50,11 @@ export function monthRange(month) {
   };
 }
 
+export function addMonths(month, amount) {
+  const [year, index] = month.split("-").map(Number);
+  return toDateString(new Date(year, index - 1 + amount, 1, 12)).slice(0, 7);
+}
+
 export function monthsBetween(from, to) {
   const months = [];
   let [year, month] = from.split("-").map(Number);
