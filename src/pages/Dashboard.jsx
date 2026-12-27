@@ -25,7 +25,12 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
   const overdue = lessons
     .filter((x) => x.lessonDate < now && x.status === "pending")
     .reverse();
-  const next = lessons.find((x) => x.lessonDate > now);
+  // Hôm nay rảnh thì xem trước hai ngày dạy kế tiếp, có dạy thì một ngày.
+  const coming = lessons.filter((x) => x.lessonDate > now);
+  const comingDays = [...new Set(coming.map((x) => x.lessonDate))].slice(
+    0,
+    todays.length ? 1 : 2,
+  );
   const marked = todays.filter((x) => x.status !== "pending").length;
 
   const fees = students.map((student) => ({
@@ -76,6 +81,14 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
               ? `Hôm nay có ${todays.length} buổi học`
               : "Hôm nay không có buổi học"}
           </h1>
+          {!todays.length && coming[0] && (
+            <p>
+              Buổi tiếp theo: {coming[0].studentName}, {coming[0].subject},{" "}
+              {dayName(coming[0].lessonDate).toLowerCase()}{" "}
+              {shortDate(coming[0].lessonDate)} lúc {coming[0].time.slice(0, 5)}
+              .
+            </p>
+          )}
           {todays.length > 0 && (
             <p>
               Đã điểm danh {marked}.
@@ -115,46 +128,40 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
       </dl>
 
       <div className="dash">
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Lịch hôm nay</h2>
-            <a href="#/schedule">Xem cả tuần</a>
-          </div>
-          {todays.length ? (
-            <ul className="agenda">
-              {todays.map((x) => (
-                <li key={x.id} className={subjectTone(x.subject)}>
-                  <button
-                    id={`lesson-${x.id}`}
-                    className="agenda-main"
-                    onClick={() => onOpenLesson(x)}
-                  >
-                    <time>{x.time}</time>
-                    <b>{x.studentName}</b>
-                    <span>
-                      {x.subject}
-                      {x.className && ` · Lớp ${x.className}`}
-                      {x.room && ` · ${x.room}`}
-                    </span>
-                  </button>
-                  <MarkButtons lesson={x} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            !state.loading && (
-              <Empty title="Hôm nay trống lịch">
-                {next && (
-                  <p>
-                    Buổi tiếp theo: {next.studentName}, {next.subject},{" "}
-                    {dayName(next.lessonDate).toLowerCase()}{" "}
-                    {shortDate(next.lessonDate)} lúc {next.time.slice(0, 5)}.
-                  </p>
-                )}
-              </Empty>
-            )
+        <div className="dash-main">
+          {todays.length > 0 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Lịch hôm nay</h2>
+                <a href="#/schedule">Xem cả tuần</a>
+              </div>
+              <Agenda lessons={todays} onOpen={onOpenLesson} marks />
+            </section>
           )}
-        </section>
+          {!state.loading &&
+            comingDays.map((date) => (
+              <section className="panel" key={date}>
+                <div className="panel-head">
+                  <h2>
+                    {date === addDays(now, 1) ? "Ngày mai" : dayName(date)},{" "}
+                    {shortDate(date)}
+                  </h2>
+                  <span>
+                    {coming.filter((x) => x.lessonDate === date).length} buổi
+                  </span>
+                </div>
+                <Agenda
+                  lessons={coming.filter((x) => x.lessonDate === date)}
+                  onOpen={onOpenLesson}
+                />
+              </section>
+            ))}
+          {!state.loading && !todays.length && !coming.length && (
+            <section className="panel">
+              <Empty title="Hai tuần tới chưa có buổi học nào" />
+            </section>
+          )}
+        </div>
 
         <div className="dash-side">
           <section className="panel">
@@ -211,6 +218,31 @@ export default function Dashboard({ onAdd, onOpenLesson }) {
   );
 }
 
+function Agenda({ lessons, onOpen, marks }) {
+  return (
+    <ul className="agenda">
+      {lessons.map((x) => (
+        <li key={x.id} className={subjectTone(x.subject)}>
+          <button
+            id={`lesson-${x.id}`}
+            className="agenda-main"
+            onClick={() => onOpen(x)}
+          >
+            <time>{x.time}</time>
+            <b>{x.studentName}</b>
+            <span>
+              {x.subject}
+              {x.className && ` · Lớp ${x.className}`}
+              {x.room && ` · ${x.room}`}
+            </span>
+          </button>
+          {marks && <MarkButtons lesson={x} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const clock = () => new Date().toTimeString().slice(0, 5);
 const minutes = (value) =>
   Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
@@ -233,8 +265,11 @@ function DayTrack({ lessons, onOpen }) {
     if (g.lane < 0) g.lane = lanes.length;
     lanes[g.lane] = g.end;
   }
-  const from = Math.floor(Math.min(...groups.map((g) => g.start)) / 60);
-  const to = Math.ceil(Math.max(...groups.map((g) => g.end)) / 60);
+  // Hiện ít nhất 8 giờ, để ngày chỉ có một ca vẫn thấy được giờ trống.
+  const first = Math.floor(Math.min(...groups.map((g) => g.start)) / 60);
+  const last = Math.ceil(Math.max(...groups.map((g) => g.end)) / 60);
+  const from = Math.min(first, Math.max(7, last - 8));
+  const to = Math.max(last, from + 8);
   const at = (value) => `${((value - from * 60) / ((to - from) * 60)) * 100}%`;
   const now = minutes(clock());
 
