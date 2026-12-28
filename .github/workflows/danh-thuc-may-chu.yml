@@ -19,9 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # /api/auth không đụng tới database.
-      - run: >
-          curl --fail --silent --show-error --max-time 100
-          --retry 2 --retry-all-errors --output /dev/null
-          --write-out "HTTP %{http_code} sau %{time_total} giây\n"
-          https://teacher-schedule-backend-cufr.onrender.com/api/auth
+      - run: |
+          u=https://teacher-schedule-backend-cufr.onrender.com/api/auth
+          curl -s -i --max-time 100 $u | head -c 1500; echo; echo ----
+          for i in $(seq 1 45); do
+            curl -s -o /tmp/b --max-time 100 -w "%{http_code} %{content_type} %{time_total}s " $u; head -c 60 /tmp/b | tr '\n' ' '; date +" %T"
+            sleep 3
+          done
